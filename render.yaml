@@ -2,21 +2,15 @@ services:
   - type: web
     name: assistente-recrutamento-whatsapp
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /health
-    disk:
-      name: candidate-data
-      mountPath: /opt/render/project/src/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
       - key: HOST
         value: 0.0.0.0
-      - key: DATA_DIR
-        value: /opt/render/project/src/data
       - key: WHATSAPP_GRAPH_API_VERSION
         value: v27.0
       - key: WHATSAPP_VERIFY_TOKEN
