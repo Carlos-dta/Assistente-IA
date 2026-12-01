@@ -1,0 +1,27 @@
+[
+  {
+    "id": "caucaia",
+    "title": "Atendente de lanchonete — Burger King Caucaia",
+    "location": "Centro, Caucaia/CE",
+    "address": "Rua Cel. Correia, 1844 — Centro, Caucaia/CE, CEP 61600-004",
+    "reference": "Em frente ao Banco Bradesco",
+    "description": "40 vagas. Não precisa ter experiência. Início imediato.",
+    "shifts": ["08h às 16h20", "15h às 23h20", "17h às 01h20", "21h às 05h20"],
+    "interviewDays": ["Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"],
+    "interviewInfo": "Entrevistas online às 13h, com até 15 pessoas por agenda.",
+    "interviewLink": "https://meet.google.com/sem-yczk-xzt",
+    "image": "/assets/vacancies/caucaia.jpeg"
+  },
+  {
+    "id": "parnamirim",
+    "title": "Atendente — Burger King Parnamirim",
+    "location": "Nova Parnamirim, Natal/RN",
+    "address": "Av. Ayrton Senna, 2504 — Nova Parnamirim, Natal/RN",
+    "reference": "Próximo ao Condomínio Flórida Gardens",
+    "description": "Escala 6x1. Processo seletivo 100% online. Início imediato.",
+    "requirements": ["Ensino médio completo (obrigatório)", "Mínimo de 18 anos", "Disponibilidade de horário", "Experiência em atendimento/alimentação é um diferencial"],
+    "salary": "R$ 1.665,00 + remuneração variável mensal",
+    "benefits": ["Plano de carreira", "Alimentação no local + vale-transporte", "Assistência médica e odontológica após 6 meses", "Seguro de vida", "TotalPass e benefícios ZAMP", "Parcerias educacionais"],
+    "image": "/assets/vacancies/parnamirim.png"
+  }
+]

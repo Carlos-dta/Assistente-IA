@@ -1,0 +1,1 @@
+﻿$ErrorActionPreference='Stop'; & 'C:\Program Files (x86)\cloudflared\cloudflared.exe' tunnel --url http://127.0.0.1:3000 2>&1 | Out-File -FilePath 'C:\Meus projetos\Chat\data\cloudflared.log' -Append -Encoding utf8
