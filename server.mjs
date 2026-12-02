@@ -56,7 +56,7 @@ async function sendWhatsApp(to, text) {
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!token || !phoneId) {
-    console.log(`[WhatsApp não configurado] Para ${to}: ${text}`);
+    console.warn('[WhatsApp] Resposta ignorada: configure WHATSAPP_ACCESS_TOKEN e WHATSAPP_PHONE_NUMBER_ID.');
     return;
   }
   const version = process.env.WHATSAPP_GRAPH_API_VERSION || 'v27.0';
@@ -195,15 +195,22 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (req.method === 'POST' && url.pathname === '/webhook') {
+      console.info('[Webhook] POST recebido.');
       if (!process.env.WHATSAPP_APP_SECRET) {
+        console.error('[Webhook] Rejeitado: WHATSAPP_APP_SECRET não está configurado.');
         res.writeHead(503); res.end('Webhook signature validation is not configured.'); return;
       }
       const raw = await body(req);
       const signature = req.headers['x-hub-signature-256'] || '';
       const expected = `sha256=${crypto.createHmac('sha256', process.env.WHATSAPP_APP_SECRET).update(raw).digest('hex')}`;
       const a = Buffer.from(signature); const b = Buffer.from(expected);
-      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) { res.writeHead(401); res.end('Invalid signature'); return; }
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        console.error('[Webhook] Rejeitado: assinatura inválida; confira WHATSAPP_APP_SECRET.');
+        res.writeHead(401); res.end('Invalid signature'); return;
+      }
       const event = JSON.parse(raw.toString('utf8'));
+      const messageCount = (event.entry || []).reduce((count, entry) => count + (entry.changes || []).reduce((sum, change) => sum + (change.value?.messages || []).length, 0), 0);
+      console.info(`[Webhook] Assinatura válida; ${messageCount} mensagem(ns) recebida(s).`);
       res.writeHead(200); res.end('EVENT_RECEIVED');
       for (const entry of event.entry || []) for (const change of entry.changes || []) {
         const value = change.value || {};
