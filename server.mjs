@@ -132,8 +132,14 @@ async function handleCandidateMessage(from, incoming, channel = 'WhatsApp') {
     if (!value) { options = VACANCIES.caucaia.interviewDays; reply = `Escolha um dia da lista: ${options.map((v, i) => `${i + 1}. ${v}`).join(' | ')}`; }
     else { session.answers.interviewDay = value; session.stage = 'name'; reply = 'Qual é seu nome completo?'; }
   } else if (session.stage === 'parnamirim_education') {
-    if (!yesNo.some((v, i) => normalized === String(i + 1) || v.toLocaleLowerCase('pt-BR') === normalized)) { options = yesNo; reply = 'Você concluiu o ensino médio? Responda sim ou não.'; }
-    else { session.answers.highSchool = normalized === '1' || normalized === 'sim' ? 'Sim' : 'Não'; session.stage = 'parnamirim_age'; options = yesNo; reply = 'Você tem 18 anos ou mais?'; }
+    const normalizedAnswer = normalized.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const answer = normalizedAnswer === '1' || normalizedAnswer === 'sim' ? 'yes'
+      : /^(2|nao|nao tenho (o )?ensino medio|nao conclui (o )?ensino medio|ainda nao)$/.test(normalizedAnswer) ? 'no' : null;
+    if (!answer) { options = yesNo; reply = 'Voc\u00ea concluiu o ensino m\u00e9dio? Responda sim ou n\u00e3o.'; }
+    else if (answer === 'no') {
+      session = { stage: 'complete', answers: {}, channel };
+      reply = 'Obrigado pelo interesse. Como o ensino m\u00e9dio completo \u00e9 requisito obrigat\u00f3rio para a vaga de Parnamirim, n\u00e3o ser\u00e1 poss\u00edvel continuar com este cadastro. Nenhum cadastro foi registrado. Se quiser iniciar novamente, envie \u201ccome\u00e7ar\u201d.';
+    } else { session.answers.highSchool = 'Sim'; session.stage = 'parnamirim_age'; options = yesNo; reply = 'Voc\u00ea tem 18 anos ou mais?'; }
   } else if (session.stage === 'parnamirim_age') {
     if (!yesNo.some((v, i) => normalized === String(i + 1) || v.toLocaleLowerCase('pt-BR') === normalized)) { options = yesNo; reply = 'Você tem 18 anos ou mais? Responda sim ou não.'; }
     else { session.answers.ageRequirement = normalized === '1' || normalized === 'sim' ? 'Sim' : 'Não'; session.stage = 'parnamirim_experience'; options = yesNo; reply = 'Você tem experiência com atendimento ou alimentação? É um diferencial, mas não obrigatório.'; }
