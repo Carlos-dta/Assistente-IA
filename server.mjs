@@ -89,9 +89,10 @@ async function handleCandidateMessage(from, incoming, channel = 'WhatsApp') {
   const text = incoming.trim();
   const key = String(from);
   const normalized = text.toLocaleLowerCase('pt-BR');
+  const normalizedPlain = normalized.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const startMessage = /^(oi|olá|ola|bom dia|boa tarde|boa noite|menu|começar|comecar)$/i.test(normalized);
   let session = store.sessions[key];
-  if (!session || typeof session.stage !== 'string' || (session.stage === 'complete' && startMessage)) {
+  if (!session || typeof session.stage !== 'string' || ((session.stage === 'complete' || session.stage === 'ended') && startMessage)) {
     session = { stage: 'vacancy', answers: {}, channel };
   }
   let reply = '';
@@ -132,23 +133,32 @@ async function handleCandidateMessage(from, incoming, channel = 'WhatsApp') {
     if (!value) { options = VACANCIES.caucaia.interviewDays; reply = `Escolha um dia da lista: ${options.map((v, i) => `${i + 1}. ${v}`).join(' | ')}`; }
     else { session.answers.interviewDay = value; session.stage = 'name'; reply = 'Qual é seu nome completo?'; }
   } else if (session.stage === 'parnamirim_education') {
-    const normalizedAnswer = normalized.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const answer = normalizedAnswer === '1' || normalizedAnswer === 'sim' ? 'yes'
-      : /^(2|nao|nao tenho (o )?ensino medio|nao conclui (o )?ensino medio|ainda nao)$/.test(normalizedAnswer) ? 'no' : null;
+    const answer = normalizedPlain === '1' || normalizedPlain === 'sim' ? 'yes'
+      : /^(2|nao|nao tenho (o )?ensino medio|nao conclui (o )?ensino medio|ainda nao)$/.test(normalizedPlain) ? 'no' : null;
     if (!answer) { options = yesNo; reply = 'Voc\u00ea concluiu o ensino m\u00e9dio? Responda sim ou n\u00e3o.'; }
     else if (answer === 'no') {
-      session = { stage: 'complete', answers: {}, channel };
+      session = { stage: 'ended', answers: {}, channel };
       reply = 'Obrigado pelo interesse. Como o ensino m\u00e9dio completo \u00e9 requisito obrigat\u00f3rio para a vaga de Parnamirim, n\u00e3o ser\u00e1 poss\u00edvel continuar com este cadastro. Nenhum cadastro foi registrado. Se quiser iniciar novamente, envie \u201ccome\u00e7ar\u201d.';
     } else { session.answers.highSchool = 'Sim'; session.stage = 'parnamirim_age'; options = yesNo; reply = 'Voc\u00ea tem 18 anos ou mais?'; }
   } else if (session.stage === 'parnamirim_age') {
-    if (!yesNo.some((v, i) => normalized === String(i + 1) || v.toLocaleLowerCase('pt-BR') === normalized)) { options = yesNo; reply = 'Você tem 18 anos ou mais? Responda sim ou não.'; }
-    else { session.answers.ageRequirement = normalized === '1' || normalized === 'sim' ? 'Sim' : 'Não'; session.stage = 'parnamirim_experience'; options = yesNo; reply = 'Você tem experiência com atendimento ou alimentação? É um diferencial, mas não obrigatório.'; }
+    const answer = normalizedPlain === '1' || normalizedPlain === 'sim' || /^(tenho (?:1[89]|[2-9][0-9]) anos|sou maior de idade)$/.test(normalizedPlain) ? 'yes'
+      : /^(2|nao|tenho menos de 18 anos|tenho (?:[0-9]|1[0-7]) anos|sou menor de idade|menor de idade)$/.test(normalizedPlain) ? 'no' : null;
+    if (!answer) { options = yesNo; reply = 'Voc\u00ea tem 18 anos ou mais? Responda sim ou n\u00e3o.'; }
+    else if (answer === 'no') {
+      session = { stage: 'ended', answers: {}, channel };
+      reply = 'Obrigado pelo interesse. Para a vaga de Parnamirim \u00e9 necess\u00e1rio ter 18 anos ou mais, ent\u00e3o n\u00e3o ser\u00e1 poss\u00edvel continuar com este cadastro. Nenhum cadastro foi registrado. Se quiser iniciar novamente, envie \u201ccome\u00e7ar\u201d.';
+    } else { session.answers.ageRequirement = 'Sim'; session.stage = 'parnamirim_experience'; options = yesNo; reply = 'Voc\u00ea tem experi\u00eancia com atendimento ou alimenta\u00e7\u00e3o? \u00c9 um diferencial, mas n\u00e3o obrigat\u00f3rio.'; }
   } else if (session.stage === 'parnamirim_experience') {
     if (!yesNo.some((v, i) => normalized === String(i + 1) || v.toLocaleLowerCase('pt-BR') === normalized)) { options = yesNo; reply = 'Tem experiência com atendimento ou alimentação? Responda sim ou não.'; }
     else { session.answers.experience = normalized === '1' || normalized === 'sim' ? 'Sim' : 'Não'; session.stage = 'parnamirim_availability'; options = yesNo; reply = 'Você tem disponibilidade para trabalhar na escala 6x1?'; }
   } else if (session.stage === 'parnamirim_availability') {
-    if (!yesNo.some((v, i) => normalized === String(i + 1) || v.toLocaleLowerCase('pt-BR') === normalized)) { options = yesNo; reply = 'Você tem disponibilidade para trabalhar na escala 6x1? Responda sim ou não.'; }
-    else { session.answers.scheduleAvailability = normalized === '1' || normalized === 'sim' ? 'Sim' : 'Não'; session.stage = 'name'; reply = 'Qual é seu nome completo?'; }
+    const answer = normalizedPlain === '1' || normalizedPlain === 'sim' || /^(tenho disponibilidade( para trabalhar)?( na escala)? 6x1|posso trabalhar( na escala)? 6x1|disponivel para 6x1)$/.test(normalizedPlain) ? 'yes'
+      : /^(2|nao|nao tenho disponibilidade( para trabalhar)?( na escala)? 6x1|nao posso trabalhar( na escala)? 6x1|indisponivel para 6x1)$/.test(normalizedPlain) ? 'no' : null;
+    if (!answer) { options = yesNo; reply = 'Voc\u00ea tem disponibilidade para trabalhar na escala 6x1? Responda sim ou n\u00e3o.'; }
+    else if (answer === 'no') {
+      session = { stage: 'ended', answers: {}, channel };
+      reply = 'Obrigado pelo interesse. Como a vaga de Parnamirim exige disponibilidade para trabalhar na escala 6x1, n\u00e3o ser\u00e1 poss\u00edvel continuar com este cadastro. Nenhum cadastro foi registrado. Se quiser iniciar novamente, envie \u201ccome\u00e7ar\u201d.';
+    } else { session.answers.scheduleAvailability = 'Sim'; session.stage = 'name'; reply = 'Qual \u00e9 seu nome completo?'; }
   } else if (session.stage === 'name') {
     if (text.length < 3 || !text.includes(' ')) reply = 'Pode me informar seu nome e sobrenome?';
     else { session.answers.name = text; session.stage = 'phone'; reply = 'Qual é seu telefone com DDD?'; }
@@ -166,7 +176,9 @@ async function handleCandidateMessage(from, incoming, channel = 'WhatsApp') {
       reply = `Pronto, ${record.name}! Registrei seu interesse em ${record.job}, ${selection}. O recrutador poderá entrar em contato pelo telefone ou e-mail informados.`;
     }
   } else if (session.stage === 'complete') {
-    reply = 'Seu cadastro já foi concluído. Envie “começar” para iniciar outro.';
+    reply = 'Seu cadastro j\u00e1 foi conclu\u00eddo. Envie \u201ccome\u00e7ar\u201d para iniciar outro.';
+  } else if (session.stage === 'ended') {
+    reply = 'Este atendimento foi encerrado sem registrar um cadastro. Envie \u201ccome\u00e7ar\u201d para iniciar novamente.';
   }
   store.sessions[key] = session;
   await persist();

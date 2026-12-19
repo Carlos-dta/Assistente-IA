@@ -72,7 +72,7 @@
         for(const value of options){const button=document.createElement('button');button.type='button';button.textContent=value;button.addEventListener('click',()=>submitMessage(value));group.appendChild(button);}
         controls.appendChild(group);return;
       }
-      if(currentStep==='complete'){const button=document.createElement('button');button.type='button';button.textContent='Começar outro cadastro';button.addEventListener('click',startNewConversation);controls.appendChild(button);return;}
+      if(currentStep==='complete'||currentStep==='ended'){const button=document.createElement('button');button.type='button';button.textContent=currentStep==='ended'?'Iniciar novo atendimento':'Começar outro cadastro';button.addEventListener('click',startNewConversation);controls.appendChild(button);return;}
       const form=document.createElement('form');form.className='control-row';
       const input=document.createElement('input');input.required=true;input.autocomplete=currentStep==='name'?'name':currentStep==='phone'?'tel':'email';input.type=currentStep==='email'?'email':'text';
       input.placeholder=currentStep==='name'?'Seu nome completo':currentStep==='phone'?'Seu telefone com DDD':'seuemail@exemplo.com';
