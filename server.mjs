@@ -141,8 +141,10 @@ async function handleCandidateMessage(from, incoming, channel = 'WhatsApp') {
       reply = 'Obrigado pelo interesse. Como o ensino m\u00e9dio completo \u00e9 requisito obrigat\u00f3rio para a vaga de Parnamirim, n\u00e3o ser\u00e1 poss\u00edvel continuar com este cadastro. Nenhum cadastro foi registrado. Se quiser iniciar novamente, envie \u201ccome\u00e7ar\u201d.';
     } else { session.answers.highSchool = 'Sim'; session.stage = 'parnamirim_age'; options = yesNo; reply = 'Voc\u00ea tem 18 anos ou mais?'; }
   } else if (session.stage === 'parnamirim_age') {
-    const answer = normalizedPlain === '1' || normalizedPlain === 'sim' || /^(tenho (?:1[89]|[2-9][0-9]) anos|sou maior de idade)$/.test(normalizedPlain) ? 'yes'
-      : /^(2|nao|tenho menos de 18 anos|tenho (?:[0-9]|1[0-7]) anos|sou menor de idade|menor de idade)$/.test(normalizedPlain) ? 'no' : null;
+    const ageMatch = normalizedPlain.match(/^(?:tenho )?(\d{1,3}) anos(?: ou mais)?$/);
+    const age = ageMatch ? Number(ageMatch[1]) : null;
+    const answer = normalizedPlain === '1' || normalizedPlain === 'sim' || normalizedPlain === 'sou maior de idade' || (age !== null && age >= 18) ? 'yes'
+      : /^(2|nao|tenho menos de 18 anos|nao sou maior de idade|sou menor de idade|menor de idade)$/.test(normalizedPlain) || (age !== null && age < 18) ? 'no' : null;
     if (!answer) { options = yesNo; reply = 'Voc\u00ea tem 18 anos ou mais? Responda sim ou n\u00e3o.'; }
     else if (answer === 'no') {
       session = { stage: 'ended', answers: {}, channel };
@@ -152,8 +154,8 @@ async function handleCandidateMessage(from, incoming, channel = 'WhatsApp') {
     if (!yesNo.some((v, i) => normalized === String(i + 1) || v.toLocaleLowerCase('pt-BR') === normalized)) { options = yesNo; reply = 'Tem experiência com atendimento ou alimentação? Responda sim ou não.'; }
     else { session.answers.experience = normalized === '1' || normalized === 'sim' ? 'Sim' : 'Não'; session.stage = 'parnamirim_availability'; options = yesNo; reply = 'Você tem disponibilidade para trabalhar na escala 6x1?'; }
   } else if (session.stage === 'parnamirim_availability') {
-    const answer = normalizedPlain === '1' || normalizedPlain === 'sim' || /^(tenho disponibilidade( para trabalhar)?( na escala)? 6x1|posso trabalhar( na escala)? 6x1|disponivel para 6x1)$/.test(normalizedPlain) ? 'yes'
-      : /^(2|nao|nao tenho disponibilidade( para trabalhar)?( na escala)? 6x1|nao posso trabalhar( na escala)? 6x1|indisponivel para 6x1)$/.test(normalizedPlain) ? 'no' : null;
+    const answer = normalizedPlain === '1' || normalizedPlain === 'sim' || /^(tenho disponibilidade|posso trabalhar|disponivel)( .*)?$/.test(normalizedPlain) ? 'yes'
+      : /^(2|nao|nao tenho disponibilidade|nao posso trabalhar|nao consigo trabalhar|indisponivel)( .*)?$/.test(normalizedPlain) ? 'no' : null;
     if (!answer) { options = yesNo; reply = 'Voc\u00ea tem disponibilidade para trabalhar na escala 6x1? Responda sim ou n\u00e3o.'; }
     else if (answer === 'no') {
       session = { stage: 'ended', answers: {}, channel };
