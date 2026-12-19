@@ -17,6 +17,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(root, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'store.json');
 const VACANCIES = Object.fromEntries(JSON.parse(await fs.readFile(path.join(root, 'config', 'vacancies.json'), 'utf8')).map(vacancy => [vacancy.id, vacancy]));
 const VACANCY_ASSETS = new Map(Object.values(VACANCIES).map(vacancy => [vacancy.image, path.join(root, 'public', vacancy.image.replace(/^\/assets\//, ''))]));
+const PUBLIC_ENDPOINTS = new Set(['GET /candidatura', 'GET /api/vacancies', 'POST /api/apply']);
 
 let store = { candidates: [], sessions: {} };
 await fs.mkdir(DATA_DIR, { recursive: true });
@@ -196,7 +197,8 @@ const server = http.createServer(async (req, res) => {
       res.end('ok');
       return;
     }
-    if (url.pathname !== '/webhook' && !VACANCY_ASSETS.has(url.pathname) && !isLocalRequest(req) && !authorized(req)) {
+    const publicEndpoint = PUBLIC_ENDPOINTS.has(`${req.method} ${url.pathname}`);
+    if (url.pathname !== '/webhook' && !VACANCY_ASSETS.has(url.pathname) && !publicEndpoint && !isLocalRequest(req) && !authorized(req)) {
       res.writeHead(process.env.DASHBOARD_PASSWORD ? 401 : 503, {
         'www-authenticate': 'Basic realm="Assistente de recrutamento", charset="UTF-8"',
         'content-type': 'text/plain; charset=utf-8',
@@ -246,6 +248,37 @@ const server = http.createServer(async (req, res) => {
       }
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/api/vacancies') {
+      return json(res, 200, Object.values(VACANCIES).map(({ id, title, location, shifts = [], interviewDays = [] }) => ({ id, title, location, shifts, interviewDays })));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/apply') {
+      const payload = JSON.parse((await body(req)).toString('utf8'));
+      const vacancy = VACANCIES[String(payload.vacancyId || '')];
+      const name = String(payload.name || '').trim();
+      const phone = String(payload.phone || '').trim();
+      const email = String(payload.email || '').trim();
+      if (!vacancy) return json(res, 400, { error: 'Selecione uma vaga válida.' });
+      if (name.length < 3 || !name.includes(' ')) return json(res, 400, { error: 'Informe seu nome e sobrenome.' });
+      if (!validPhone(phone)) return json(res, 400, { error: 'Informe um telefone válido com DDD.' });
+      if (!validEmail(email)) return json(res, 400, { error: 'Informe um e-mail válido.' });
+      const record = { id: crypto.randomUUID(), vacancyId: vacancy.id, name, phone, email, job: vacancy.title, location: vacancy.location, channel: 'Formulário web', createdAt: new Date().toISOString() };
+      if (vacancy.id === 'caucaia') {
+        if (!vacancy.shifts.includes(payload.shift) || !vacancy.interviewDays.includes(payload.interviewDay)) return json(res, 400, { error: 'Escolha um horário e um dia de entrevista disponíveis.' });
+        record.shift = payload.shift;
+        record.interviewDay = payload.interviewDay;
+      } else {
+        record.highSchool = payload.highSchool === 'Sim' ? 'Sim' : 'Não';
+        record.ageRequirement = payload.ageRequirement === 'Sim' ? 'Sim' : 'Não';
+        record.experience = payload.experience === 'Sim' ? 'Sim' : 'Não';
+        record.scheduleAvailability = payload.scheduleAvailability === 'Sim' ? 'Sim' : 'Não';
+        if (record.highSchool !== 'Sim') return json(res, 422, { error: 'Para a vaga de Parnamirim, é necessário ter concluído o ensino médio.' });
+        if (record.ageRequirement !== 'Sim') return json(res, 422, { error: 'Para a vaga de Parnamirim, é necessário ter 18 anos ou mais.' });
+        if (record.scheduleAvailability !== 'Sim') return json(res, 422, { error: 'A vaga de Parnamirim exige disponibilidade para a escala 6x1.' });
+      }
+      store.candidates.unshift(record);
+      await persist();
+      return json(res, 201, { message: 'Inscrição enviada. O recrutador poderá entrar em contato pelo telefone ou e-mail informados.' });
+    }
     if (req.method === 'GET' && url.pathname === '/api/candidates') return json(res, 200, store.candidates);
     if (req.method === 'GET' && url.pathname === '/api/candidates.csv') {
       const headers = ['Nome', 'Telefone', 'E-mail', 'Vaga', 'Unidade', 'Horário', 'Dia de entrevista', 'Ensino médio', '18 anos ou mais', 'Experiência', 'Disponibilidade 6x1', 'Canal', 'Criado em'];
@@ -264,6 +297,10 @@ const server = http.createServer(async (req, res) => {
       if (!payload.sessionId || !payload.text) return json(res, 400, { error: 'Informe sessionId e text.' });
       const result = await handleCandidateMessage(`local:${String(payload.sessionId)}`, String(payload.text), 'Simulação local');
       return json(res, 200, { ...result, candidatesCount: store.candidates.length });
+    }
+    if (req.method === 'GET' && url.pathname === '/candidatura') {
+      const page = await fs.readFile(path.join(root, 'public', 'candidatura.html'));
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(page); return;
     }
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const page = await fs.readFile(path.join(root, 'index.html'));
